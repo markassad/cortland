@@ -1,0 +1,17 @@
+# Apple's ROM files: yours to use, not to publish
+/roms
+# build output (make recreates all of it)
+build/
+# Python
+.venv/
+__pycache__/
+*.pyc
+# Merlin32 leftovers
+src/*.bin
+src/*_Output.txt
+src/*_Symbols.txt
+src/_FileInformation.txt
+src/error_output.txt
+# macOS
+.DS_Store
+.pixi/

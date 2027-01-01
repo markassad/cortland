@@ -1,0 +1,66 @@
+# Builds the disk image.  Every push is checked; pushing a tag such as v1.0 also makes a release
+# with the disk attached:      git tag v1.0 && git push origin v1.0
+name: disk
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  MERLIN32: a0fe91076aab094a3af92818ad785333ba66ccd2     # github.com/digarok/merlin32, v1.1.10
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Build the Merlin32 assembler
+        run: |
+          git init -q "$RUNNER_TEMP/merlin32" && cd "$RUNNER_TEMP/merlin32"
+          git fetch -q --depth 1 https://github.com/digarok/merlin32.git "$MERLIN32"
+          git checkout -q FETCH_HEAD
+          make -C Source
+          find . -type f -iname merlin32 -perm -u+x -exec install -D {} "$HOME/.local/bin/merlin32" \;
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Install PyTorch (to read the trained models)
+        run: pip install -q numpy torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+      - name: Build the disk
+        run: make PY=python3
+      - name: Check the models (the emulator test needs Apple's ROM, so it cannot run here)
+        run: |
+          make test-js PY=python3
+          git diff --exit-code --stat       # the web page must have the same models as the disk
+      - name: Keep the disk
+        uses: actions/upload-artifact@v7
+        with:
+          name: cortland-disk
+          path: |
+            build/cortland.2mg
+            build/cortland.po
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: cortland-disk
+      - name: Make the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum cortland.2mg cortland.po > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" cortland.2mg cortland.po SHA256SUMS --verify-tag --generate-notes --title "Cortland $GITHUB_REF_NAME"

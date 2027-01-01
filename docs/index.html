@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cortland: a language model for the Apple IIgs</title>
+<meta name="description" content="A tiny 4-bit language model that boots from a 3.5 inch disk on a 1986 Apple IIgs and chats at about two words a second, and knows the machine and its games. How it works.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="kicker">Apple IIgs · 65C816 · 2.8 MHz · 4-bit weights</p>
+    <h1>Cortland</h1>
+    <p class="lede">A language model that boots from a 3.5&Prime; disk on a 1986 Apple&nbsp;IIgs and
+      talks back at about <span data-stat="wps">2</span> words a second. No operating system,
+      no multiplication, and weights of 4 bits each. There are two of it on the disk: one knows the machine, the 65816
+      and Applesoft BASIC, the other knows 328 IIgs games.</p>
+
+    <div class="crt" id="crt" aria-label="Cortland terminal">
+      <div class="screen" id="screen"></div>
+    </div>
+    <p class="crt-note">This terminal runs the <em>same weight files</em> the IIgs loads from disk, with the
+      same integer arithmetic, in JavaScript.
+      <label><input type="checkbox" id="slow" checked> Apple IIgs speed</label>
+      <button type="button" id="swap">Switch to Cortland Games</button></p>
+  </div>
+</header>
+
+<main class="wrap">
+
+<nav class="toc" aria-label="Contents">
+  <a href="#idea">The idea</a>
+  <a href="#reply">How a reply is made</a>
+  <a href="#nomul">Weights become code</a>
+  <a href="#boot">Fast boot</a>
+  <a href="#memory">Memory map</a>
+  <a href="#training">Training</a>
+  <a href="#numbers">Numbers</a>
+  <a href="#limits">What it is not</a>
+  <a href="#build">Build and run</a>
+</nav>
+
+<section id="idea">
+<h2>The idea</h2>
+<p>This project started from a friend's program: <strong>Sweep</strong>, a language model that runs on a
+Microbee, a Z80 computer with 32&nbsp;KB of RAM. Sweep's budget was 20&nbsp;KB of weights (41,000 parameters
+of 4 bits each), 3&nbsp;KB of working memory, 3&nbsp;KB for the word list and 2&nbsp;KB of program.</p>
+<p>Cortland uses the same ideas on a machine with more room, and spends the room on knowing things: it can chat,
+and it can answer questions about the Apple IIgs and the games written for it.</p>
+<p>That knowledge is split over <strong>two models on the same disk</strong>. <em>Cortland Tech</em> knows the
+hardware, the 65C816, the sound chip, programming and Applesoft BASIC. <em>Cortland Games</em> knows the games. The
+IIgs asks at the start which one you want, and the Tab key brings that question back. Each model has also learned to recognise the other's
+questions, and says to press Tab. The numbers on this page are those of Tech, the larger of the two, unless it says
+otherwise.</p>
+<ul>
+  <li><strong>4-bit weights.</strong> Every weight is a whole number from &minus;7 to 7. Two weights fit in a byte.</li>
+  <li><strong>Words, not letters.</strong> The model reads and writes whole words from a fixed list
+      (<span data-stat="vocab">3,407</span> it understands, <span data-stat="n_out">2,439</span> it can say), so it
+      never misspells and needs only a few steps for each reply.</li>
+  <li><strong>Whole numbers only.</strong> Every value inside the network is a whole number from 0 to 15. There is
+      no floating point anywhere, and on the IIgs not even a multiply.</li>
+  <li><strong>A very small program.</strong> The 65816 code is under 6&nbsp;KB. The rest of the disk is weights.</li>
+</ul>
+<p>The name is the code name Apple used for the IIgs before it was released. A Cortland is also a kind of apple.</p>
+</section>
+
+<section id="reply">
+<h2>How a reply is made</h2>
+<p>Cortland is a small feed-forward neural network that predicts the next word of its reply, again and again,
+until it predicts &ldquo;end&rdquo;. It sees two things: a summary of what you typed, and the last six words it
+has said so far.</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 760 430" role="img" aria-label="Data flow from the typed line to the next word">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" class="arrowhead"/>
+    </marker>
+  </defs>
+  <g class="box once">
+    <rect x="10" y="20" width="200" height="54" rx="6"/>
+    <text x="110" y="42">what you typed</text>
+    <text x="110" y="61" class="sub">&ldquo;What&rsquo;s your name?&rdquo;</text>
+  </g>
+  <g class="box once">
+    <rect x="10" y="110" width="200" height="72" rx="6"/>
+    <text x="110" y="132">features</text>
+    <text x="110" y="151" class="sub">words · word pairs</text>
+    <text x="110" y="168" class="sub">letter triples · last reply</text>
+  </g>
+  <g class="box once">
+    <rect x="10" y="218" width="200" height="72" rx="6"/>
+    <text x="110" y="240">encoder</text>
+    <text x="110" y="259" class="sub">add one row of 4-bit</text>
+    <text x="110" y="276" class="sub">numbers per feature</text>
+  </g>
+  <g class="box once">
+    <rect x="10" y="330" width="200" height="54" rx="6"/>
+    <text x="110" y="352">message summary</text>
+    <text x="110" y="371" class="sub"><tspan data-stat="HQ">128</tspan> numbers, 0&ndash;15</text>
+  </g>
+  <path class="arrow" d="M110 74V108" marker-end="url(#arr)"/>
+  <path class="arrow" d="M110 182V216" marker-end="url(#arr)"/>
+  <path class="arrow" d="M110 290V328" marker-end="url(#arr)"/>
+
+  <g class="box loop">
+    <rect x="290" y="330" width="200" height="54" rx="6"/>
+    <text x="390" y="352">last 6 words said</text>
+    <text x="390" y="371" class="sub">6 &times; <tspan data-stat="DEMB">16</tspan> numbers + position</text>
+  </g>
+  <g class="box loop">
+    <rect x="290" y="218" width="200" height="72" rx="6"/>
+    <text x="390" y="240">dense layer 1</text>
+    <text x="390" y="259" class="sub"><tspan data-stat="nin">232</tspan> &rarr; <tspan data-stat="H1">256</tspan></text>
+    <text x="390" y="276" class="sub">add, subtract, shift, clamp</text>
+  </g>
+  <g class="box loop">
+    <rect x="290" y="110" width="200" height="72" rx="6"/>
+    <text x="390" y="132">dense layer 2</text>
+    <text x="390" y="151" class="sub"><tspan data-stat="H1">256</tspan> &rarr; <tspan data-stat="H2">64</tspan></text>
+    <text x="390" y="168" class="sub">add, subtract, shift, clamp</text>
+  </g>
+  <g class="box loop">
+    <rect x="290" y="20" width="200" height="54" rx="6"/>
+    <text x="390" y="42">dense layer 3</text>
+    <text x="390" y="61" class="sub">one score per word: <tspan data-stat="n_out">2,439</tspan></text>
+  </g>
+  <path class="arrow" d="M210 357H262V272H288" marker-end="url(#arr)"/>
+  <path class="arrow" d="M390 330V292" marker-end="url(#arr)"/>
+  <path class="arrow" d="M390 218V184" marker-end="url(#arr)"/>
+  <path class="arrow" d="M390 110V76" marker-end="url(#arr)"/>
+
+  <g class="box loop">
+    <rect x="570" y="20" width="180" height="54" rx="6"/>
+    <text x="660" y="42">pick a word</text>
+    <text x="660" y="61" class="sub">highest score + dice</text>
+  </g>
+  <g class="box out">
+    <rect x="570" y="164" width="180" height="54" rx="6"/>
+    <text x="660" y="186">print it</text>
+    <text x="660" y="205" class="sub">&ldquo;My&rdquo; &ldquo;name&rdquo; &ldquo;is&rdquo; &hellip;</text>
+  </g>
+  <path class="arrow" d="M490 47H568" marker-end="url(#arr)"/>
+  <path class="arrow" d="M660 74V162" marker-end="url(#arr)"/>
+  <path class="arrow" d="M660 218V357H492" marker-end="url(#arr)"/>
+  <text x="672" y="300" class="note">the word joins the</text>
+  <text x="672" y="317" class="note">&ldquo;last 6 words&rdquo;</text>
+  <text x="110" y="414" class="note">once for each message</text>
+  <text x="390" y="414" class="note">once for each word of the reply</text>
+</svg>
+</figure>
+
+<h3>1. Reading the line</h3>
+<p>The line is put in lower case, apostrophes are dropped, and everything that is not a letter or digit
+separates words. <code>What's your name?</code> becomes <code>whats your name ?</code>. Each word is looked up
+in the word list. A word that is not there is kept aside: it may be a name.</p>
+<p>The line is then described by <span data-stat="features">4,804</span> yes/no <em>features</em>, each of which
+selects a row of numbers:</p>
+<table>
+<thead><tr><th>Features</th><th>Rows</th><th>What sets one</th></tr></thead>
+<tbody>
+<tr><td>Words</td><td>2,688</td><td>a word from the list: every word you can ask with has a row of its own</td></tr>
+<tr><td>Word pairs</td><td>1,024</td><td>two words in a row, hashed: this is how word order is seen</td></tr>
+<tr><td>Letter triples</td><td>1,024</td><td>three characters in a row, hashed: <code>helo</code> still shares most of its triples with <code>hello</code></td></tr>
+<tr><td>Last reply</td><td>64</td><td>each word Cortland said last time, so that &ldquo;yes&rdquo; and &ldquo;good&rdquo; can mean something</td></tr>
+<tr><td>Flags</td><td>3</td><td>an unknown word was typed · a name is remembered · there was a last reply</td></tr>
+</tbody>
+</table>
+<p>The hashes are a rotate, an exclusive-or and a multiply by nine (a shift and an add): cheap on a 65816.</p>
+
+<h3>2. The encoder</h3>
+<p>Each row holds <span data-stat="HQ">128</span> weights of 4 bits. The rows of all the features that are set
+are added together, and each sum is halved and clamped to 0&ndash;15. The result is the <em>message
+summary</em>. It is worked out once, when you press Return, and takes a fraction of a second.</p>
+
+<h3>3. One word at a time</h3>
+<p>For every word of the reply the network gets <span data-stat="nin">232</span> numbers: the message summary,
+the embeddings of the last six words it said (<span data-stat="DEMB">16</span> numbers of 4 bits for each word
+in the list), and eight numbers that say how far into the reply it is. Three dense layers turn these into one
+score for each of the <span data-stat="n_out">2,439</span> words it can say. Words keep their capitals, so
+<em>World</em> in <em>World Games</em> and <em>world</em> are two different words to say, but one word to read.</p>
+<p>Three of those &ldquo;words&rdquo; are special. <code>&lt;copy&gt;</code> prints the unknown word you typed.
+<code>&lt;new&gt;</code> takes your name from the message, remembers it and prints it, and <code>&lt;name&gt;</code>
+prints the remembered name. That is how it can answer <em>my name is Ada</em> with <em>Nice to meet you, Ada!</em>
+without Ada being in the word list.</p>
+
+<h3>4. Rolling dice without a logarithm</h3>
+<p>Always taking the highest score would give the same reply every time. A language model normally turns
+scores into probabilities and rolls dice, which needs an exponential. Cortland uses the <em>Gumbel trick</em>:
+add a random number from a prepared table of 256 to each score, then take the highest. The result is the
+same as rolling the dice properly, and all it costs is one addition per word in the list.</p>
+</section>
+
+<section id="nomul">
+<h2>Weights become code</h2>
+<p>A dense layer is the expensive part: every output is the sum of <em>weight &times; input</em> over all its
+inputs. The 65816 has no multiply instruction, and a multiply routine takes some 50 to 100 cycles. With
+<span data-stat="dense_weights">231,872</span> weights used for every word, that would be several seconds a word.</p>
+<p>But a 4-bit weight is a sign and a size of 0 to 7, and 7 is 4 + 2 + 1. So for one output:</p>
+<pre class="math">sum = 4 &times; (inputs whose weight has the 4 bit)
+    + 2 &times; (inputs whose weight has the 2 bit)
+    + 1 &times; (inputs whose weight has the 1 bit)</pre>
+<p>which needs only additions and two doublings. Better: since the weights never change, there is no reason to
+look at them while thinking. When the disk has loaded, Cortland <strong>turns every output of every dense layer
+into its own straight piece of 65816 code</strong>, in which each weight bit has become one instruction:</p>
+<pre class="asm"><span class="c">; one output of layer 1: the negative weights first</span>
+        lda #0
+        clc
+        pea $8000        <span class="c">; direct page = where the inputs are</span>
+        pld
+        adc $12          <span class="c">; an input whose weight has the 4 bit</span>
+        adc $5A
+        asl              <span class="c">; double</span>
+        adc $04          <span class="c">; inputs with the 2 bit</span>
+        adc $5A
+        adc $C8
+        asl
+        adc $76          <span class="c">; inputs with the 1 bit</span>
+        sta TMP
+<span class="c">; the same again for the positive weights</span>
+        lda #0
+        <span class="c">...</span>
+        adc #37          <span class="c">; the bias</span>
+        sec
+        sbc TMP          <span class="c">; positive - negative</span>
+        bcs +5           <span class="c">; below zero?</span>
+        lda #0           <span class="c">;   then 0</span>
+        bra store
+        cmp #256
+        bcc +5           <span class="c">; too big?</span>
+        lda #15          <span class="c">;   then 15</span>
+        bra store
+        lsr
+        lsr
+        lsr
+        lsr              <span class="c">; divide by 16</span>
+store   sta $8400        <span class="c">; this output</span></pre>
+<ul>
+  <li>Each <code>adc</code> is 2 bytes and 4 cycles. A weight of zero costs nothing at all.</li>
+  <li>The inputs are 16-bit numbers in the <em>direct page</em>, the 65816's fast addressing mode. A page holds
+      128 of them; <code>pea</code>/<code>pld</code> moves the page along. Layers with 128 inputs or fewer set it once.</li>
+  <li>Nothing can overflow: <span data-stat="nin">232</span> inputs &times; 15 &times; 7 is well under 65,536. So
+      the carry flag is known to be clear after every addition and never has to be cleared again. That is what
+      makes one instruction per weight bit possible.</li>
+  <li>Adding the positive and negative weights separately means the only subtraction is the last one, and its
+      carry says at once whether the result is below zero.</li>
+</ul>
+<p>Because a zero weight costs nothing, training pushes weights towards zero wherever that does no harm: in the
+finished network 49% of the dense weights are zero, and it is smaller and faster for it.</p>
+<p>The generated code is <span data-stat="code_kb">452</span>&nbsp;KB, spread over memory banks
+<span data-stat="code_banks">$08&ndash;$0F</span> with a <code>jml</code> from each bank to the next. Producing a
+word runs <span data-stat="adds_per_word">187,356</span> additions, then looks through the scores for the best
+one: a little under half a second at 2.8&nbsp;MHz. Games is a smaller network, and says about four words a second.</p>
+<p>The encoder does not need this. Only a few dozen of its rows are used for a message, so it adds them up
+directly from the packed 4-bit data, with a 256-entry table for each half of a byte.</p>
+</section>
+
+<section id="boot">
+<h2>Fast boot</h2>
+<p>There is no ProDOS and no GS/OS on the disk, and no file system either. The way of booting is borrowed from
+the 1988 game <em>Alien Mind</em>, whose loader reads raw disk blocks through the SmartPort firmware:</p>
+<ol>
+  <li>The IIgs firmware reads <strong>block 0</strong> to <code>$0800</code> and jumps to <code>$0801</code>.
+      Those <span class="nowrap">123 bytes</span> print &ldquo;Loading Cortland...&rdquo;, find the SmartPort entry point of the boot slot (from the byte
+      at <code>$CnFF</code>), read the next 16 blocks to <code>$1000</code> and jump there.</li>
+  <li>The program switches the 65816 to native mode and 2.8&nbsp;MHz, and puts up the loading picture (below).
+      Then it reads the model: a small file of tables to <code>$4000</code>, then the word list, the
+      embeddings and the encoder rows to bank <code>$02</code> and up, block after block.</li>
+  <li>It generates the code for the three dense layers. Their weights are only needed for this, so they are
+      never in memory whole: they come off the disk 16&nbsp;KB at a time, pass through a buffer, and leave as
+      code. That saves 113&nbsp;KB of memory.</li>
+  <li>It unpacks the chat screen over the loading picture and waits for you to type.</li>
+</ol>
+<h3>Which model?</h3>
+<figure class="diagram">
+  <img src="pick.png" alt="The selection screen: two cards, Tech and Games, with the chosen one edged in orange" width="640" height="400" style="max-width:100%;height:auto;image-rendering:pixelated">
+</figure>
+<p>Before anything big is read, Cortland asks which model to load. The two cards are one fixed picture. Each line of
+a Super Hi-Res screen chooses its own palette, so moving the choice from one card to the other only changes the
+palette number of 84 lines: one byte each.</p>
+<p>Tab brings this screen back during a chat. The chat is put aside in spare memory, so Escape, or choosing the same
+model again, returns to it at once. Choosing the other model loads it from the disk, because 1.25&nbsp;MB does not
+hold both.</p>
+<h3>The loading picture</h3>
+<figure class="diagram">
+  <img src="loading.png" alt="The loading screen: the name Cortland with an apple for its O, a neural network, and a progress bar" width="640" height="400" style="max-width:100%;height:auto;image-rendering:pixelated">
+</figure>
+<p>While it loads, Cortland shows a Super Hi-Res picture: 320 by 200 pixels, 16 colours on a line. The IIgs lets
+every line choose one of 16 palettes, and the picture uses all of them: each band of the screen has its own two
+background shades, mixed in a fine pattern, which gives a smooth sky out of 16-colour lines. The picture is drawn
+by a Python script, run-length packed to 13&nbsp;KB, and unpacked straight into the screen memory in bank
+<code>$E1</code>. It costs about one second of the boot.</p>
+<p>Two things move. The bar fills as blocks arrive and as code is generated. And the lines of the network use six
+colours that nothing else uses; rotating those six entries in the palettes makes light run along every line at
+once, for the price of 96 memory writes.</p>
+<table>
+<thead><tr><th>Step</th><th class="num">Seconds</th></tr></thead>
+<tbody>
+<tr><td>Power on to the loading picture (the IIgs's own start-up, boot block, program, and a model picked at once)</td><td class="num" data-boot="title">8.1</td></tr>
+<tr><td>Loading the word list, embeddings and encoder (about 14&nbsp;KB a second)</td><td class="num" data-boot="load">22.7</td></tr>
+<tr><td>Reading the dense weights and generating code</td><td class="num" data-boot="gen">17.8</td></tr>
+<tr><th>Ready to talk</th><th class="num" data-boot="total">48.6</th></tr>
+</tbody>
+</table>
+<p class="small">Measured in MAME's cycle-accurate Apple IIgs (ROM 01) with an emulated 3.5&Prime; drive. A ROM&nbsp;3 starts up faster and is ready after 43.4 seconds. These times are for Tech; Games is ready 32 seconds after power on.</p>
+<p>After that the firmware is never called again. The screen memory in bank <code>$E1</code> is written
+directly, the keyboard is read from <code>$C000</code>, and interrupts stay off.</p>
+<h3>The chat screen</h3>
+<figure class="diagram">
+  <img src="chat.png" alt="The chat screen: a dark page with the conversation in a centred column, your messages in grey bubbles on the right, replies as plain text behind a small orange apple, and a rounded box to type in" width="640" height="400" style="max-width:100%;height:auto;image-rendering:pixelated">
+</figure>
+<p>The chat is laid out like a present-day assistant: a dark page, the conversation in a column, your messages
+in soft bubbles on the right, the replies as plain text behind a small mark, and a rounded box to type in. It
+uses both Super Hi-Res modes at once, which the IIgs allows because every line has its own control byte. The
+header and the greeting are 320 pixels wide with 16 colours; everything else is 640 pixels wide, which gives
+sharp text but only four colours on a line. Each line also picks its palette, so a line of your message and a
+line of a reply show the same four pixel values in different colours.</p>
+<p>The letters are an 8 by 8 font with a width for each character (an <em>i</em> takes 3 pixels, an <em>m</em>
+8), drawn by the program itself: look up the 8 rows of the letter, double every bit through a table (640 mode
+stores two bits a pixel), shift to the pixel, and mix into three bytes of screen memory. Words appear as the
+network produces them, your bubble grows as it fills, and when the column is full the chat is scrolled with
+one block-move instruction. The font, the tables and the packed picture of the empty screen are 5&nbsp;KB on
+the disk. The Escape key shows the plain 80-column text screen, which is kept up to date underneath.</p>
+</section>
+
+<section id="memory">
+<h2>Memory map</h2>
+<table>
+<thead><tr><th>Where</th><th>What</th></tr></thead>
+<tbody>
+<tr><td><code>$00/0800</code></td><td>boot block</td></tr>
+<tr><td><code>$00/0E00</code></td><td>the program's direct page, line buffer</td></tr>
+<tr><td><code>$00/1000</code></td><td>the program (under 6&nbsp;KB of 65816 code)</td></tr>
+<tr><td><code>$00/3800</code></td><td>the font and its tables</td></tr>
+<tr><td><code>$00/4000</code></td><td>model header, nibble tables, dice table, encoder biases</td></tr>
+<tr><td><code>$00/4C00</code></td><td>one score for each word</td></tr>
+<tr><td><code>$00/8000</code></td><td>the network's numbers: inputs and the two hidden layers</td></tr>
+<tr><td><code>$00/9000</code></td><td>work area for the code generator</td></tr>
+<tr><td><code>$01/6000</code></td><td>the dense weights pass through here on their way to becoming code</td></tr>
+<tr><td><code>$01/A000</code></td><td>the packed chat screen, until it is needed</td></tr>
+<tr><td><code>$02/0000</code> up</td><td>as loaded from disk: the word list, embeddings, encoder rows</td></tr>
+<tr><td><span data-stat="code_banks">$08&ndash;$0F</span></td><td>the generated code</td></tr>
+<tr><td><code>$E0</code>, <code>$E1</code></td><td>the 80-column text screen; the loading picture, then the chat screen, at <code>$E1/2000</code></td></tr>
+</tbody>
+</table>
+<p>The highest bank used is <span data-stat="top_bank">$0F</span>, so Cortland needs an Apple IIgs with
+1.25&nbsp;MB if it is a ROM&nbsp;01 (a 1&nbsp;MB memory card), or 1&nbsp;MB if it is a ROM&nbsp;3, which is what a
+ROM&nbsp;3 came with. With less, it says so and stops.</p>
+</section>
+
+<section id="training">
+<h2>Training</h2>
+<p>The weights are trained on a modern computer with PyTorch, in about an hour for each model on a Mac's GPU, or on a PC with an NVIDIA card.</p>
+<h3>What it learns from</h3>
+<p>The two models learn from about 2,200 topics, each with many ways of asking and one or a few replies. Both learn
+the conversation; Games learns the games, and Tech the rest:</p>
+<ul>
+  <li><strong>Conversation</strong>: 134 topics written by hand, from greetings and jokes to what a nibble is.</li>
+  <li><strong>The Apple IIgs</strong>: 109 facts from the Wikipedia articles on the Apple IIGS and GS/OS: dates,
+      prices, chips, graphics modes, ROM versions, system software.</li>
+  <li><strong>Games</strong>: Wikipedia's list of Apple IIGS games, all of it: 259 games that came out, with who made
+      and published each, the year and the kind of game, and 69 that were announced but never released. From the
+      same list come the answers about publishers, authors, kinds of game and years.</li>
+  <li><strong>The hardware</strong>: 194 facts from Apple's Hardware and Firmware References: the chips, the
+      memory map, soft switches, the Super Hi-Res screen, the ports, slots and battery RAM.</li>
+  <li><strong>The 65C816 and the Ensoniq 5503</strong>: 253 facts: registers, flags, vectors, every instruction
+      and addressing mode, and the sound chip's registers and oscillators.</li>
+  <li><strong>Programming the IIgs</strong>: 150 facts about assemblers and compilers, the Toolbox, GS/OS and
+      ProDOS calls, file types and how to do common things.</li>
+  <li><strong>Applesoft BASIC</strong>: 167 facts: every statement and function, useful addresses, DOS commands.</li>
+</ul>
+<p> Ways of asking are written as patterns such as
+<code>{what is|whats|tell me} your name</code>. Training examples are made from these endlessly, with noise:
+a spelling mistake, a word in front (&ldquo;hey&rdquo;, &ldquo;so tell me&rdquo;), a question mark or none,
+a random earlier reply, a random name. To cope with wording nobody wrote down, phrases are also swapped for
+others that mean the same (&ldquo;what is&rdquo; for &ldquo;tell me about&rdquo;), small words are dropped, and
+filler words are put in. One question in five is cut down to the words that matter, often in another order, with
+loose small words around them, and some of the features of each message are hidden, so that the answer hangs on the
+subject and not on the shape of the sentence. Sums of two numbers up to ten are generated rather than written out, and
+strings of random words teach it to say that it does not understand.</p>
+<p>People still ask in ways no pattern foresees. So for the facts that Tech knows, Claude, a much larger language model, was shown each
+answer and asked for 24 more ways a person might ask for it: a few keywords, casual typing, or someone who describes what
+they want without knowing its name (&ldquo;need to run the same code from several places in basic&rdquo; is about
+<code>GOSUB</code>). That gave about 20,000 questions. Claude wrote only questions; the answers stayed as they were.</p>
+<h3>Learning with 4-bit numbers</h3>
+<p>Rounding a trained network to 4 bits afterwards would ruin it. Instead the network is trained <em>as</em> the
+whole-number machine it will be (&ldquo;quantization-aware training&rdquo;): during training every weight is
+rounded to &minus;7&hellip;7 and every activation is shifted and clamped to 0&hellip;15, exactly as the IIgs will
+do it. Rounding has no useful slope for learning, so the slope is passed <em>straight through</em> it to a
+hidden, unrounded copy of each weight, which is what actually gets adjusted.</p>
+<p>Because training already computes what the IIgs computes, nothing is lost on the way to the disk. The test
+that comes with the project boots the disk in MAME, types <span data-stat="tests">81</span> messages, and checks
+that the emulated IIgs gives, character for character, the replies of a plain Python version of the model.</p>
+<h3>How well it does</h3>
+<p>Asked in ways that follow the written patterns, it gives one of the replies written for that topic, word for
+word, <span data-stat="acc_clean">97</span>% of the time for conversation, and <span data-stat="acc_noisy">92</span>%
+of the time when noise is added. For the games the figures are 100% and 99%, every word of the answer right,
+including names like <em>Lucas Scharenbroich</em>. For the facts they are 94% and 88%. Questions it has never seen are
+the harder test. A list of 109 worded in ways nobody wrote down (&ldquo;which chip runs the floppy drives&rdquo;) gets
+99 right answers: 66 of 73 from Tech and 33 of 36 from Games. Harder still, one of Claude's questions about each of
+the 866 facts was kept out of the training: Tech gives exactly the expected answer to 53% of those, against 20% for the
+version before this one. When it misses, it gives a different fact, sometimes a related one and sometimes not,
+with great confidence.</p>
+</section>
+
+<section id="numbers">
+<h2>Numbers</h2>
+<table>
+<tbody>
+<tr><td>Weights</td><td class="num"><span data-stat="weights">885,808</span> of 4 bits</td></tr>
+<tr><td>&nbsp;&nbsp;encoder</td><td class="num"><span data-stat="w_enc">614,912</span></td></tr>
+<tr><td>&nbsp;&nbsp;word embeddings</td><td class="num"><span data-stat="w_emb">39,024</span></td></tr>
+<tr><td>&nbsp;&nbsp;three dense layers</td><td class="num"><span data-stat="dense_weights">231,872</span></td></tr>
+<tr><td>Words understood / said</td><td class="num"><span data-stat="vocab">3,407</span> / <span data-stat="n_out">2,439</span></td></tr>
+<tr><td>Disk space used, by both models</td><td class="num">795&nbsp;KB of 800</td></tr>
+<tr><td>Program</td><td class="num">5.6&nbsp;KB of 65816 assembly</td></tr>
+<tr><td>Generated code</td><td class="num"><span data-stat="code_kb">452</span>&nbsp;KB</td></tr>
+<tr><td>Additions for each word</td><td class="num"><span data-stat="adds_per_word">187,356</span></td></tr>
+<tr><td>Multiplications</td><td class="num">0</td></tr>
+<tr><td>Speed</td><td class="num">about <span data-stat="wps">2</span> words a second</td></tr>
+<tr><td>Memory needed</td><td class="num">1.25&nbsp;MB (ROM&nbsp;01)<br>1&nbsp;MB (ROM&nbsp;3)</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="limits">
+<h2>What it is not</h2>
+<p>Cortland is a real neural language model: it was trained by gradient descent and it produces its replies
+word by word from probabilities. But &ldquo;large&rdquo; it is not, and it is not a transformer. There is no
+attention: it is the older design of a fixed window of previous words fed through dense layers, with a bag of
+hashed features for the prompt. A few things follow from that:</p>
+<ul>
+  <li>It mostly recalls replies it was trained on. What it generalises over is <em>how you ask</em>.</li>
+  <li>It remembers its last reply and your name, and nothing else.</li>
+  <li>Its facts are recalled, not looked up. It knows the games in Wikipedia's list and nothing about any
+      other, and now and then it will attach the right answer to the wrong question.</li>
+  <li>It only knows the words in its list. Other words it can repeat back, but not understand.</li>
+  <li>Its arithmetic is memorised: two numbers up to ten, addition only.</li>
+</ul>
+</section>
+
+<section id="build">
+<h2>Build and run</h2>
+<pre class="sh">make          <span class="c"># assemble with Merlin32, export the model, build build/cortland.2mg and .po</span>
+make run      <span class="c"># boot it in MAME, in a window</span>
+make test     <span class="c"># boot in MAME, chat, compare with the Python reference</span>
+make phrasing <span class="c"># the 109 unusually worded questions</span>
+make train    <span class="c"># train the model again (uses the Mac's GPU)</span>
+make chat     <span class="c"># talk to the Python reference in a terminal</span>
+make serve    <span class="c"># this page, with the model, at http://localhost:8000</span></pre>
+<p>On a real Apple IIgs, write <code>cortland.po</code> (or <code>.2mg</code>) to an 800K disk, or put it on a
+Floppy Emu or similar in 3.5&Prime; or SmartPort mode, and boot from slot 5. It needs 1.25&nbsp;MB of memory, or a ROM&nbsp;3 with its standard 1&nbsp;MB.</p>
+<table>
+<thead><tr><th>File</th><th>What it is</th></tr></thead>
+<tbody>
+<tr><td><code>src/boot.s</code></td><td>block 0: loads the program</td></tr>
+<tr><td><code>src/cortland.s</code></td><td>the program: chat screen, keyboard, disk, code generator, encoder, word loop</td></tr>
+<tr><td><code>train/corpus.py</code></td><td>the conversation: what it can say, and the ways of asking</td></tr>
+<tr><td><code>train/iigs_facts.py</code></td><td>facts about the Apple IIgs</td></tr>
+<tr><td><code>train/kb_*.py</code></td><td>hardware, the 65C816 and the sound chip, programming, Applesoft BASIC</td></tr>
+<tr><td><code>train/kb_questions.json</code></td><td>the questions Claude wrote, and the ones kept back for testing</td></tr>
+<tr><td><code>train/games_data.py</code></td><td>the games list</td></tr>
+<tr><td><code>train/data.py</code></td><td>the tokenizer and features (the specification the 65816 code follows)</td></tr>
+<tr><td><code>train/train.py</code></td><td>quantization-aware training</td></tr>
+<tr><td><code>tools/export.py</code></td><td>trained model &rarr; the two files on the disk</td></tr>
+<tr><td><code>tools/infer.py</code></td><td>the model in plain Python integers, reading those two files</td></tr>
+<tr><td><code>tools/mksplash.py</code></td><td>draws and packs the loading picture</td></tr>
+<tr><td><code>tools/mkui.py</code></td><td>the chat screen: its font, its picture, and its layout written out in Python</td></tr>
+<tr><td><code>tools/phrasing_*.txt</code></td><td>the unusually worded questions</td></tr>
+<tr><td><code>tools/heldout.py</code></td><td>asks Tech the 866 questions kept back</td></tr>
+<tr><td><code>tools/paraphrase.py</code></td><td>has Claude write the extra questions</td></tr>
+<tr><td><code>tools/mkdisk.py</code></td><td>puts the disk image together</td></tr>
+<tr><td><code>docs/</code></td><td>this page; <code>cortland.js</code> is the model once more, for the terminal at the top</td></tr>
+</tbody>
+</table>
+</section>
+
+</main>
+
+<footer class="wrap">
+<p>Cortland was designed, written and trained by Claude (Anthropic) for an Apple IIgs owner, after the example
+of Sweep on the Microbee. What it knows about the IIgs and its games comes from Wikipedia
+(<a href="https://en.wikipedia.org/wiki/Apple_IIGS">Apple IIGS</a>,
+<a href="https://en.wikipedia.org/wiki/List_of_Apple_IIGS_games">List of Apple IIGS games</a>), whose text is
+available under the CC BY-SA 4.0 licence. The rest was put into its own words from Apple's Hardware and
+Firmware References and Applesoft manual, the WDC 65C816 datasheet, Bruce Clark's 65C816 opcode guide, Apple's
+technical notes and the other sources listed at the top of each <code>train/kb_*.py</code> file. The chat
+screen's font is font8x8 by Daniel Hepper (public domain). Apple IIgs is a trademark of Apple Inc.</p>
+</footer>
+
+<script type="module" src="site.js"></script>
+</body>
+</html>

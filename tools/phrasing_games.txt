@@ -1,0 +1,38 @@
+# Questions asked in ways the training patterns do not spell out, and a piece of
+# text the right answer must contain (? = any answer).  make phrasing
+could you describe the game thexder for me | Thexder is an action game
+thexder, who was the author | Thexder was made by Game Arts
+in what year did tetris appear | Tetris came out in 1988
+i would like to know who is behind zany golf | Zany Golf was made by Sandcastle
+which company put out thexder | Thexder was published by Sierra
+give me some info on alien mind please | Alien Mind is an action adventure game
+so what year is arkanoid from anyway | Arkanoid came out in 1988
+the immortal, what sort of game is that | The Immortal is an action role playing game
+did bubble bobble ever come out on the iigs | Bubble Bobble was never released
+shadowgate was written by whom | Shadowgate was made by ICOM
+is there anything you can tell me about dungeon master | Dungeon Master is a role playing game
+what was the release year of marble madness | Marble Madness came out in 1988
+can you list a few puzzle games for me | puzzle games for the IIgs are
+i am looking for a good adventure game | adventure games for the IIgs are
+got any sports games to suggest | sports games for the IIgs are
+sierra made which games | Sierra published
+what stuff did electronic arts put out | Electronic Arts published
+how many iigs games exist in total | 259 games
+your name is what | Cortland
+tell me who you are | Cortland
+what should i call you | Cortland
+i would love to hear a joke | ?
+know any good jokes | ?
+got a story for me | Once
+how fast is the cpu you run on | 2.8 MHz
+are you some kind of ai | language model
+how are things with you today | ?
+hows it going | ?
+thanks a lot for your help | ?
+thank you so much | ?
+i need to go now bye | ye
+see you later cortland | ye
+what can you actually do | ?
+what sort of things do you know about | ?
+what does the xba instruction do | Press Tab
+how many colors can the iigs show | Press Tab

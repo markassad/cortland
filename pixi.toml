@@ -1,0 +1,19 @@
+# The training environment on a Linux machine with an NVIDIA GPU (see README.md).
+[workspace]
+name = "cortland"
+channels = ["conda-forge"]
+platforms = ["linux-64"]
+
+# (written this way because both older and newer versions of pixi understand it)
+[system-requirements]
+cuda = "12"
+
+[dependencies]
+python = "3.12.*"
+pytorch-gpu = ">=2.5"
+numpy = "*"
+
+[tasks]
+gpu = "python -c \"import torch; print(torch.__version__, torch.cuda.is_available(), torch.cuda.get_device_name(0))\""
+train-tech = { cmd = "mkdir -p ../build && python train.py --workers 7 --out ../build/model_tech.pt", cwd = "train", env = { CORTLAND_KB = "tech" } }
+train-games = { cmd = "mkdir -p ../build && python train.py --workers 7 --out ../build/model_games.pt", cwd = "train", env = { CORTLAND_KB = "games" } }

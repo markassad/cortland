@@ -1,0 +1,37 @@
+{
+ "cfg": {
+  "HQ": 128,
+  "NCTX": 6,
+  "DEMB": 16,
+  "NPOS": 8,
+  "H1": 256,
+  "H2": 64,
+  "SQ": 1,
+  "S1": 4,
+  "S2": 4,
+  "SL": 4
+ },
+ "weights": 885808,
+ "dense_weights": 231872,
+ "dense_zero": 114710,
+ "adds_per_word": 187356,
+ "adds_per_layer": [
+  51727,
+  12708,
+  122921
+ ],
+ "code_bytes": 462851,
+ "code_bank": 8,
+ "top_bank": 15,
+ "memory": "1 megabyte (ROM 3) or 1.25 (ROM 01)",
+ "blob_bytes": 477696,
+ "data0_bytes": 2560,
+ "vocab": 3407,
+ "n_out": 2439,
+ "features": 4804,
+ "intents": 2193,
+ "sl": 4,
+ "temperature": 0.6,
+ "disk_blocks": 938,
+ "kb": "tech"
+}

@@ -1,0 +1,75 @@
+# Questions asked in ways the training patterns do not spell out, and a piece of
+# text the right answer must contain (? = any answer).  make phrasing
+what day did apple launch the iigs | September 15, 1986
+the iigs first went on sale when | September 15, 1986
+what did a iigs cost back then | 999 dollars
+tell me the price of the iigs when it was new | 999 dollars
+which processor is inside the iigs | 65
+what chip makes the sound in a iigs | Ensoniq
+the sound chip has how many voices | 32 oscillators
+how many different colors can the iigs display | 4,096
+what is the biggest amount of ram a iigs can take | 8 megabytes
+explain rom 3 to me | ROM 3 came in August 1989
+whats the deal with the woz edition | Woz Limited Edition
+which operating system runs on the iigs | GS/OS
+what were the secret names for the iigs before launch | Phoenix, Rambo, Gumby and Cortland
+when did they stop selling the iigs | December 4, 1992
+does the iigs have expansion slots and how many | seven slots
+what kind of resolution can the iigs do | 200 lines
+how much memory are you using right now | megabyte
+in applesoft how would i move the cursor to column 10 | HTAB
+which basic command jumps to a subroutine | GOSUB
+explain to me what the peek function is for | PEEK returns
+i want to put a value in memory from basic | POKE
+whats the applesoft command that clears the screen | HOME
+how would i get a random number in applesoft | RND
+the hgr command, what does it do | HGR sets high resolution
+who was it that wrote applesoft basic | Microsoft
+which 65816 instruction swaps the two halves of the accumulator | XBA
+explain the jsl opcode to me | JSL stands for jump to subroutine long
+what is the job of the rep instruction | REP stands for reset processor status
+tell me what the d register is for | D is the direct register
+on the 65816 what is emulation mode for | emulation mode
+how does the 65816 get into native mode | XCE
+what does swap mode mean on the ensoniq | Swap mode uses a pair
+which chip is the fpi and what does it do | Fast Processor Interface
+can you explain shadowing of memory | shadowing
+the register at c029, what is it | New Video register
+what is stored in the battery ram | Battery RAM
+what is built into slot 3 | Slot 3 is the built in 80 column
+tell me about the merlin 32 assembler | Merlin 32 is a cross assembler
+what does the memory manager tool set do | Memory Manager is tool set 2
+is there a c compiler called orca c | ORCA/C
+whats quickdraw ii for | QuickDraw II is tool set 4
+describe the transwarp gs card | TransWarp GS is an accelerator
+which chip runs the floppy drives | IWM
+How would I learn AppleSoft basic | right bracket prompt
+whats a good way to pick up applesoft | right bracket prompt
+i would like to write my first basic program | 10 HOME
+your name is what | Cortland
+tell me who you are | Cortland
+what should i call you | Cortland
+i would love to hear a joke | ?
+know any good jokes | ?
+got a story for me | Once
+how fast is the cpu you run on | 2.8 MHz
+are you some kind of ai | language model
+how are things with you today | ?
+hows it going | ?
+thanks a lot for your help | ?
+thank you so much | ?
+i need to go now bye | ye
+see you later cortland | ye
+what can you actually do | ?
+what sort of things do you know about | ?
+could you add 4 and 5 for me | 9
+i wonder what 6 plus 2 makes | 8
+who built you | ?
+whats the weather like | ?
+do you happen to know my name | name
+people call me zork | Zork
+good evening cortland | ?
+what is it like being a computer program | ?
+are you running on a real apple | ?
+who was the author of thexder | Press Tab
+can you suggest a good puzzle game | Press Tab

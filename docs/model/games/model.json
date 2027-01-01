@@ -1,0 +1,37 @@
+{
+ "cfg": {
+  "HQ": 64,
+  "NCTX": 6,
+  "DEMB": 16,
+  "NPOS": 8,
+  "H1": 256,
+  "H2": 64,
+  "SQ": 1,
+  "S1": 4,
+  "S2": 4,
+  "SL": 4
+ },
+ "weights": 515408,
+ "dense_weights": 161856,
+ "dense_zero": 112044,
+ "adds_per_word": 71715,
+ "adds_per_layer": [
+  17981,
+  4751,
+  48983
+ ],
+ "code_bytes": 211417,
+ "code_bank": 6,
+ "top_bank": 9,
+ "memory": "768K",
+ "blob_bytes": 290816,
+ "data0_bytes": 2560,
+ "vocab": 3340,
+ "n_out": 1601,
+ "features": 5124,
+ "intents": 2193,
+ "sl": 4,
+ "temperature": 0.6,
+ "disk_blocks": 573,
+ "kb": "games"
+}
