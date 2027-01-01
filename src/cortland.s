@@ -2,7 +2,7 @@
 *
 * Loaded at $1000 by boot.s and entered in emulation mode.  It owns the whole
 * machine: no ProDOS, no GS/OS, no toolbox.  The only firmware it calls is the
-* SmartPort block reader, and only while loading.
+* block reader (readblk), and only while loading.
 *
 *   1. load the model (two files written by tools/export.py)
 *   2. turn the three dense layers into 65816 code (see "codegen")
@@ -31,10 +31,13 @@ TBCOLOR     =     $C022
 CLOCKCTL    =     $C034
 SHADOW      =     $C035
 CYAREG      =     $C036
+SLTROMSEL   =     $C02D               ; which slots hold "Your Card" (bit 5: slot 5)
 TXTSET      =     $C051
 TXTPAGE1    =     $C054
 PWREDUP     =     $03F4
-SPENTRY     =     $0FFE               ; SmartPort entry, left by boot.s
+DRVENTRY    =     $0FFE               ; ProDOS block driver of the boot slot, left by boot.s
+DRVUNIT     =     $0FFD               ; its unit number
+BOUNCE      =     $0800               ; a block lands here first (the boot block is done with)
 
 * ---------------------------------------------------------------- fixed places
 MYDP        =     $0E00               ; direct page
@@ -1739,19 +1742,38 @@ loadblocks  sta   blkcount
             bne   :loop
             rts
 
-readblk     lda   SPENTRY
-            sta   spcall+1
-            lda   #5
+* There are two ways to read a block.  Every card that can start a disk has a
+* ProDOS block driver, so that is the one to rely on.  It only knows bank 0: a
+* block is read to BOUNCE and copied to where it belongs.  On a 3.5 inch disk that
+* takes just long enough to miss the next block as it comes round, so for the
+* IIgs's own disk port, and nothing else, the SmartPort call that reads straight
+* to any bank is used.  (A Booti does not know that call, and crashes.)
+readblk     lda   #5
             sta   sptries
+            lda   DRVUNIT
+            and   #$00FF
+            cmp   #$0050              ; slot 5,
+            bne   :card
+            lda   SLTROMSEL
+            and   #$0020              ; and no card in charge of it?
+            beq   :own
+:card       lda   DRVENTRY
+            sta   spcall+1
 spagain     phd
             lda   #$0000
             tcd
+            lda   DRVUNIT-1           ; (the unit comes in the high byte)
+            and   #$FF00
+            ora   #$0001              ; read
+            sta   $42
+            lda   #BOUNCE
+            sta   $44
+            lda   spblk
+            sta   $46
             sec
             xce
             mx    %11
-spcall      jsr   $0000               ; (patched) SmartPort
-            dfb   $41                 ; extended READ BLOCK
-            adrl  spparm
+spcall      jsr   $0000               ; (patched) the driver
             php
             clc
             xce
@@ -1762,9 +1784,48 @@ spcall      jsr   $0000               ; (patched) SmartPort
             bcc   spdone
             dec   sptries
             bne   spagain
-            ldx   #msg_disk
+sperror     ldx   #msg_disk
             jmp   fatal
-spdone      rts
+
+:own        lda   DRVENTRY
+            clc
+            adc   #3                  ; SmartPort is 3 bytes after the driver
+            sta   xpcall+1
+xpagain     phd
+            lda   #$0000
+            tcd
+            sec
+            xce
+            mx    %11
+xpcall      jsr   $0000               ; (patched) SmartPort
+            dfb   $41                 ; extended READ BLOCK
+            adrl  spparm
+            php
+            clc
+            xce
+            plp
+            rep   #$30
+            mx    %00
+            pld
+            bcc   :ok
+            dec   sptries
+            bne   xpagain
+            bra   sperror
+:ok         rts
+
+spdone      sep   #$20
+            mx    %10
+            lda   spbuf+2
+            sta   spmove+1
+            rep   #$20
+            mx    %00
+            phb
+            ldx   #BOUNCE
+            ldy   spbuf
+            lda   #$01FF
+spmove      dfb   $54,$00,$00         ; mvn from bank 0 to (patched) bank
+            plb
+            rts
 
 spparm      dfb   3                   ; parameter count
             dfb   1                   ; unit

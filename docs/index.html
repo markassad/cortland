@@ -263,11 +263,13 @@ directly from the packed 4-bit data, with a 256-entry table for each half of a b
 the 1988 game <em>Alien Mind</em>, whose loader reads raw disk blocks through the SmartPort firmware:</p>
 <ol>
   <li>The IIgs firmware reads <strong>block 0</strong> to <code>$0800</code> and jumps to <code>$0801</code>.
-      Those <span class="nowrap">123 bytes</span> print &ldquo;Loading Cortland...&rdquo;, find the SmartPort entry point of the boot slot (from the byte
+      Those <span class="nowrap">164 bytes</span> print &ldquo;Loading Cortland...&rdquo;, find the ProDOS block driver of the boot slot (from the byte
       at <code>$CnFF</code>), read the next 16 blocks to <code>$1000</code> and jump there.</li>
   <li>The program switches the 65816 to native mode and 2.8&nbsp;MHz, and puts up the loading picture (below).
       Then it reads the model: a small file of tables to <code>$4000</code>, then the word list, the
-      embeddings and the encoder rows to bank <code>$02</code> and up, block after block.</li>
+      embeddings and the encoder rows to bank <code>$02</code> and up, block after block. From the built-in disk
+      port it uses the SmartPort call that reads straight to any bank. From a card in a slot it uses the
+      block driver, which every card that can start a disk has, and copies each block into place.</li>
   <li>It generates the code for the three dense layers. Their weights are only needed for this, so they are
       never in memory whole: they come off the disk 16&nbsp;KB at a time, pass through a buffer, and leave as
       code. That saves 113&nbsp;KB of memory.</li>

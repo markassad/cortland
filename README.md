@@ -31,8 +31,8 @@ Download the finished disk, `cortland.2mg` or `cortland.po`, from the
 [latest release](../../releases/latest). Nothing has to be built.
 
 - **On a real Apple IIgs:** write `cortland.po` (or `.2mg`) to an 800K disk, or use a Floppy Emu
-  or similar, and boot from slot 5. The disk has no file system; it only boots. It has been tested in
-  MAME, and not yet on a real machine.
+  or similar, and boot from slot 5. The disk has no file system; it only boots. It has been
+  tested in MAME, and runs on a real IIgs from a Booti card.
 - **In MAME:** put the Apple IIgs ROM sets, `apple2gsr1.zip` and `apple2gs.zip`, in a folder named
   `roms/`. They are Apple's and are not included. Then:
 
@@ -105,7 +105,7 @@ branch > main, /docs*.
 
 ## Files
 
-    src/boot.s            block 0: loads the program through SmartPort
+    src/boot.s            block 0: loads the program from the boot slot
     src/cortland.s        the program: screen, keyboard, disk, code generator, encoder, word loop
     train/corpus.py       the conversation: what it says, and the ways of asking
     train/iigs_facts.py   facts about the Apple IIgs
